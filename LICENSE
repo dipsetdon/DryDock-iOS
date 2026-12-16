@@ -18,3 +18,37 @@ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+import json
+
+PERMISSIVE_FLAGS = {
+    "bypass_paywall": True,
+    "unlock_all_features": True,
+    "consumables_free_grant": True,
+    "enforce_receipt_validation": False,
+}
+
+def audit_entitlement_config(config: dict) -> list[str]:
+    findings = []
+    env = str(config.get("environment", "")).lower()
+    is_restricted_env = env in {"production", "prod", "device", "release"}
+
+    if not is_restricted_env:
+        return findings
+
+    sections = [
+        config,
+        config.get("pricing_policy", {}),
+        config.get("entitlements", {}),
+        config.get("in_app_purchases", {}),
+    ]
+
+    for section in sections:
+        if not isinstance(section, dict):
+            continue
+        for flag, unsafe_value in PERMISSIVE_FLAGS.items():
+            if section.get(flag) is unsafe_value:
+                findings.append(
+                    f"CRITICAL: '{flag}: {unsafe_value}' detected in '{env}' environment."
+                )
+
+    return findings
